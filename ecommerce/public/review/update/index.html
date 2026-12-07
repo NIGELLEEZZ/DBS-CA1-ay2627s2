@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Update Review</title>
+</head>
+<body>
+  <h1>Update Review</h1>
+  <nav>
+    <a href="/product/retrieve">Products</a> |
+    <a href="/review/retrieve/all">My Reviews</a>
+  </nav>
+  <hr />
+
+  <form id="updateReviewForm">
+    <label for="reviewId">Review ID:</label><br />
+    <input type="number" id="reviewId" required /><br /><br />
+
+    <label for="rating">New Rating (1–5):</label><br />
+    <input type="number" id="rating" min="1" max="5" required /><br /><br />
+
+    <label for="reviewText">New Review Text:</label><br />
+    <textarea id="reviewText" rows="4" cols="40" required></textarea><br /><br />
+
+    <button type="submit">Update Review</button>
+  </form>
+
+  <p id="message"></p>
+  <script src="/review/update/script.js"></script>
+</body>
+</html>

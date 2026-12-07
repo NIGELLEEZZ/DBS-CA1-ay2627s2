@@ -12,28 +12,6 @@ document.addEventListener("DOMContentLoaded", () => {
   loadProducts();
 });
 
-// =============================================================
-// TODO: Implement this function to create a comment
-// This function should:
-// 1. Read the review ID and comment text from the form
-// 2. Send a POST request to /api/comment/create
-// 3. Display a success or error message
-// =============================================================
-function createComment(reviewId) {
-  // TODO: Students to implement this function
-}
-
-// =============================================================
-// TODO: Implement this function to delete a comment
-// This function should:
-// 1. Read the comment ID from the form
-// 2. Send a DELETE request to /api/comment/delete
-// 3. Display a success or error message
-// =============================================================
-function deleteComment(commentId) {
-  // TODO: Students to implement this function
-}
-
 async function loadProducts() {
   const token = localStorage.getItem("token");
   try {
@@ -61,36 +39,150 @@ function renderProducts(products) {
   if (products.length === 0) {
     grid.innerHTML = `
       <div class="no-results">
-        <div class="no-results-icon">🔍</div>
         <h3>No products found</h3>
         <p>Try adjusting your search or filter.</p>
       </div>`;
     return;
   }
 
-  grid.innerHTML = products.map((p) => {
-    const stockClass = p.stockQuantity === 0 ? "out" : p.stockQuantity < 20 ? "low" : "";
-    const stockLabel = p.stockQuantity === 0 ? "Out of Stock" : `${p.stockQuantity} in stock`;
-    return `
+  grid.innerHTML = products
+    .map((p) => {
+      const stockClass = p.stockQuantity === 0 ? "out" : p.stockQuantity < 20 ? "low" : "";
+      const stockLabel = p.stockQuantity === 0 ? "Out of Stock" : `${p.stockQuantity} in stock`;
+      return `
       <div class="product-card">
         <div class="product-image-wrapper">
-          <div class="product-image-placeholder">🍶</div>
+          <div class="product-image-placeholder">🧴</div>
           <span class="product-type-badge">${p.productType || "Bottle"}</span>
         </div>
         <div class="product-body">
           <div class="product-name">${p.name}</div>
           <div class="product-description">${p.description || "No description available."}</div>
-          <div class="product-country">🌏 Made in ${p.country || "N/A"}</div>
+          <div class="product-country">Made in ${p.country || "N/A"}</div>
           <div class="product-meta">
             <span class="product-price">S$${parseFloat(p.unitPrice).toFixed(2)}</span>
             <span class="product-stock ${stockClass}">${stockLabel}</span>
           </div>
           <button class="btn-review" onclick="goToReview(${p.id}, '${encodeURIComponent(p.name)}')">
-            ✍️ Write a Review
+            Write a Review
           </button>
+          <button class="btn-review" style="margin-top:6px; background:#444;" onclick="toggleReviews(${p.id})">
+            View Reviews & Comments
+          </button>
+          <div id="reviews-box-${p.id}" style="display:none; margin-top:10px; border-top:1px solid #ddd; padding-top:8px;"></div>
         </div>
       </div>`;
-  }).join("");
+    })
+    .join("");
+}
+
+async function toggleReviews(productId) {
+  const box = document.getElementById(`reviews-box-${productId}`);
+  if (box.style.display === "block") {
+    box.style.display = "none";
+    return;
+  }
+  box.style.display = "block";
+  box.innerHTML = "Loading reviews...";
+
+  try {
+    const res = await fetch(`/api/review/product/${productId}`);
+    const data = await res.json();
+
+    if (!data.success || data.reviews.length === 0) {
+      box.innerHTML = "<p>No reviews yet for this product.</p>";
+      return;
+    }
+
+    const htmlParts = await Promise.all(
+      data.reviews.map(async (r) => {
+        const cRes = await fetch(`/api/comment/${r.reviewId}`);
+        const cData = await cRes.json();
+        const comments = cData.success ? cData.comments : [];
+
+        const commentsHtml = comments.length
+          ? comments
+            .map(
+              (c) => `
+              <div style="margin-left:${c.parentCommentId ? "20px" : "0px"}; padding:4px 0; border-left:2px solid #ccc; padding-left:8px; font-size:0.9em;">
+                <strong>${c.username}</strong>: ${c.commentText}
+                <button onclick="createComment(${r.reviewId}, ${c.commentId}, ${productId})" style="font-size:0.8em; margin-left:6px;">Reply</button>
+                <button onclick="deleteComment(${c.commentId}, ${productId})" style="font-size:0.8em; color:red;">Delete</button>
+              </div>`
+            )
+            .join("")
+          : "<p style='font-size:0.85em; color:#666;'>No comments yet.</p>";
+
+        return `
+          <div style="background:#f9f9f9; padding:8px; margin-bottom:8px; border-radius:4px;">
+            <div><strong>${r.username}</strong> — ${r.rating}/5</div>
+            <p style="margin:4px 0;">${r.reviewText}</p>
+            <div style="margin-top:6px;">
+              ${commentsHtml}
+              <div style="margin-top:6px;">
+                <input type="text" id="comment-input-${r.reviewId}" placeholder="Add a comment..." style="width:70%;" />
+                <button onclick="createComment(${r.reviewId}, null, ${productId})">Post</button>
+              </div>
+            </div>
+          </div>`;
+      })
+    );
+
+    box.innerHTML = htmlParts.join("");
+  } catch (err) {
+    box.innerHTML = "<p style='color:red;'>Failed to load reviews.</p>";
+  }
+}
+
+async function createComment(reviewId, parentCommentId, productId) {
+  const token = localStorage.getItem("token");
+  let commentText = "";
+
+  if (parentCommentId) {
+    commentText = prompt("Enter your reply:");
+  } else {
+    const input = document.getElementById(`comment-input-${reviewId}`);
+    commentText = input ? input.value.trim() : "";
+  }
+
+  if (!commentText) return;
+
+  try {
+    const res = await fetch("/api/comment", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ reviewId, commentText, parentCommentId }),
+    });
+    const data = await res.json();
+    alert(data.message);
+    if (data.success) {
+      document.getElementById(`reviews-box-${productId}`).style.display = "none";
+      toggleReviews(productId);
+    }
+  } catch (err) {
+    alert("Error posting comment.");
+  }
+}
+
+async function deleteComment(commentId, productId) {
+  const token = localStorage.getItem("token");
+  try {
+    const res = await fetch(`/api/comment/${commentId}`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const data = await res.json();
+    alert(data.message);
+    if (data.success) {
+      document.getElementById(`reviews-box-${productId}`).style.display = "none";
+      toggleReviews(productId);
+    }
+  } catch (err) {
+    alert("Error deleting comment.");
+  }
 }
 
 function filterProducts() {

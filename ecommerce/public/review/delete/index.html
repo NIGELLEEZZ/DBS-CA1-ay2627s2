@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <title>Delete Review</title>
+</head>
+
+<body>
+    <h1>Delete Review</h1>
+    <nav>
+        <a href="/product/retrieve">Products</a> |
+        <a href="/review/retrieve/all">My Reviews</a>
+    </nav>
+    <hr />
+
+    <form id="deleteReviewForm">
+        <label for="reviewId">Review ID to Delete:</label><br />
+        <input type="number" id="reviewId" required /><br /><br />
+
+        <button type="submit">Delete Review</button>
+    </form>
+
+    <p id="message"></p>
+    <script src="/review/delete/script.js"></script>
+</body>
+
+</html>
